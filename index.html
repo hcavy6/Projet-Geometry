@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Détection géométrique & Collisions 2D / 3D</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: #0a0a18;
+            color: #e0e0f0;
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        header {
+            background: linear-gradient(135deg, #12123a, #1e1260);
+            padding: 8px 20px;
+            border-bottom: 2px solid #3a3a9a;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-shrink: 0;
+        }
+        header h1 { font-size: 1.1rem; color: #9090ff; }
+        header p  { font-size: 0.76rem; color: #6060aa; margin-top: 2px; }
+        .badge {
+            background: #1a1a4a; border: 1px solid #3a3a8a;
+            border-radius: 6px; padding: 4px 12px;
+            font-size: 0.74rem; color: #7070cc;
+        }
+
+        .tabs {
+            display: flex; background: #0d0d24;
+            border-bottom: 1px solid #1e1e4a;
+            padding: 0 16px; flex-shrink: 0;
+        }
+        .tab-btn {
+            padding: 7px 22px; background: none; border: none;
+            color: #6060aa; cursor: pointer; font-size: 0.87rem;
+            border-bottom: 2px solid transparent; transition: all 0.2s;
+        }
+        .tab-btn.active { color: #a0a0ff; border-bottom-color: #5555ee; }
+        .tab-btn:hover  { color: #b0b0ff; }
+
+        /* ── Layout ── */
+        .app-layout { display: flex; flex: 1; overflow: hidden; }
+
+        #canvas-area {
+            flex: 1; overflow: hidden; position: relative;
+            display: flex;
+        }
+
+        #tab-2d { display: flex; flex: 1; overflow: hidden; }
+        #tab-3d {
+            display: none; flex: 1; overflow: hidden;
+            position: relative;
+        }
+        #tab-3d canvas { display: block; }
+
+        canvas#c2d {
+            display: block; flex: 1;
+            background: #08081a; cursor: crosshair;
+        }
+
+        /* ── Sidebar ── */
+        .sidebar {
+            width: 252px; background: #0d0d24;
+            border-left: 1px solid #1e1e4a;
+            padding: 10px; overflow-y: auto;
+            display: flex; flex-direction: column; gap: 9px;
+            flex-shrink: 0;
+        }
+
+        .panel {
+            background: #12123a; border: 1px solid #1e1e52;
+            border-radius: 7px; padding: 9px 11px;
+        }
+        .panel h3 {
+            font-size: 0.68rem; text-transform: uppercase;
+            letter-spacing: 1.2px; color: #5555aa; margin-bottom: 8px;
+        }
+
+        .btn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+
+        .btn {
+            padding: 7px 5px; border: 1px solid #2a2a6a;
+            background: #161650; color: #b0b0ff;
+            border-radius: 5px; cursor: pointer;
+            font-size: 0.77rem; transition: all 0.15s; text-align: center;
+        }
+        .btn:hover { background: #22226a; border-color: #5555cc; }
+        .btn.full  { grid-column: 1 / -1; }
+        .btn.danger{ border-color: #6a2222; background: #2a1010; color: #ff8888; }
+        .btn.danger:hover { background: #4a1515; }
+
+        .toggle-list { display: flex; flex-direction: column; gap: 6px; }
+
+        label.tog {
+            display: flex; align-items: center; gap: 7px;
+            font-size: 0.79rem; color: #9090cc;
+            cursor: pointer; user-select: none;
+        }
+        label.tog input[type="checkbox"] {
+            accent-color: #5555ee; width: 13px; height: 13px; cursor: pointer;
+        }
+
+        .slider-row {
+            display: flex; align-items: center; gap: 7px;
+            font-size: 0.77rem; color: #8080bb; margin-top: 6px;
+        }
+        .slider-row input[type="range"] { flex: 1; accent-color: #5555ee; height: 4px; }
+        .slider-row .val { width: 36px; text-align: right; color: #b0b0ff; font-size: 0.75rem; }
+
+        .info-row {
+            display: flex; justify-content: space-between;
+            font-size: 0.77rem; color: #8080bb;
+            padding: 2px 0; border-bottom: 1px solid #161640;
+        }
+        .info-row .v { color: #c0c0ff; font-weight: 600; }
+
+        #col-list { margin-top: 5px; max-height: 68px; overflow-y: auto; }
+        .col-item { font-size: 0.71rem; color: #ff7070; padding: 1px 0; }
+
+        .algo-box {
+            background: #08082a; border-left: 3px solid #3a3aaa;
+            padding: 6px 8px; font-size: 0.69rem; color: #7070aa;
+            font-family: monospace; line-height: 1.55;
+            margin-top: 5px; border-radius: 0 4px 4px 0;
+        }
+        .algo-box.red { border-left-color: #aa3a3a; margin-top: 4px; }
+
+        #history-list {
+            max-height: 160px; overflow-y: auto;
+            display: flex; flex-direction: column; gap: 3px;
+            margin-top: 4px;
+        }
+        #history-list::-webkit-scrollbar { width: 4px; }
+        #history-list::-webkit-scrollbar-thumb { background: #2a2a6a; border-radius: 2px; }
+
+        .hist-item {
+            display: flex; align-items: center; gap: 6px;
+            background: #0e0e2a; border-radius: 4px;
+            padding: 4px 7px; font-size: 0.7rem; font-family: monospace;
+            border-left: 3px solid #444;
+            animation: fadeIn .25s ease;
+        }
+        @keyframes fadeIn { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
+
+        .hist-item.new { border-left-color: #ff5555; }
+        .hist-algo {
+            font-size: 0.62rem; padding: 1px 5px;
+            border-radius: 3px; font-weight: bold; flex-shrink: 0;
+        }
+        .hist-algo.sat     { background: #1a1a5a; color: #7070ff; }
+        .hist-algo.circle  { background: #1a3a1a; color: #44ff88; }
+        .hist-algo.satc    { background: #2a1a3a; color: #bb88ff; }
+        .hist-algo.aabb3d  { background: #3a1a1a; color: #ff8844; }
+
+        .hist-shapes { color: #c0c0ff; flex: 1; }
+        .hist-time   { color: #444466; font-size: 0.62rem; flex-shrink: 0; }
+
+        .btn-clear-hist {
+            width: 100%; margin-top: 5px; padding: 4px;
+            background: #0e0e2a; border: 1px solid #2a2a5a;
+            color: #5555aa; border-radius: 4px; cursor: pointer;
+            font-size: 0.7rem; transition: all .15s;
+        }
+        .btn-clear-hist:hover { background: #1a1a4a; color: #8888cc; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div>
+        <h1>Détection géométrique &amp; Collisions 2D / 3D</h1>
+        <p>Projet B2 DWWM — Module Géométrie plane — HESIAS</p>
+    </div>
+    <div class="badge">Raphael, Hugo, Berat, Pierre, Arthur</div>
+</header>
+
+<div class="tabs">
+    <button class="tab-btn active" onclick="switchTab('2d')">Vue 2D — Canvas</button>
+    <button class="tab-btn"        onclick="switchTab('3d')">Vue 3D — Three.js</button>
+</div>
+
+<div class="app-layout">
+
+    <div id="canvas-area">
+        <!-- 2D -->
+        <div id="tab-2d">
+            <canvas id="c2d"></canvas>
+        </div>
+        <!-- 3D -->
+        <div id="tab-3d">
+            <!-- three.js canvas + overlay appended here by JS -->
+        </div>
+    </div>
+
+    <!-- ====== SIDEBAR PARTAGÉE ====== -->
+    <div class="sidebar">
+
+        <div class="panel">
+            <h3>Ajouter une forme</h3>
+            <div class="btn-grid">
+                <button class="btn" onclick="addShapeActive('rect')"    >⬜ Rect / Cube</button>
+                <button class="btn" onclick="addShapeActive('circle')"  >⭕ Cercle / Sphère</button>
+                <button class="btn" onclick="addShapeActive('triangle')" >🔺 Triangle / Tétra</button>
+                <button class="btn" onclick="addShapeActive('pentagon')" >⬠ Penta / Octa</button>
+                <button class="btn full danger" onclick="clearActive()">✕ Effacer tout</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>Affichage</h3>
+            <div class="toggle-list">
+                <label class="tog"><input type="checkbox" id="optAABB">    Boîtes AABB</label>
+                <label class="tog"><input type="checkbox" id="optAxes">    Axes SAT <span style="font-size:.65rem;color:#555">(2D)</span></label>
+                <label class="tog"><input type="checkbox" id="optVel">     Vecteurs vitesse</label>
+                <label class="tog"><input type="checkbox" id="optNormals"> Normales collision</label>
+                <label class="tog"><input type="checkbox" id="optGrid">    Grille repère</label>
+                <label class="tog"><input type="checkbox" id="optCoords" checked> Coordonnées</label>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>Simulation</h3>
+            <div class="toggle-list">
+                <label class="tog"><input type="checkbox" id="optGravity"> Gravité</label>
+                <label class="tog"><input type="checkbox" id="optPause">   Pause</label>
+                <label class="tog"><input type="checkbox" id="optGhost">   Mode fantôme (traversée)</label>
+            </div>
+            <div class="slider-row">
+                <span>Vitesse</span>
+                <input type="range" id="speedSlider" min="0.1" max="3" step="0.1" value="1">
+                <span class="val" id="speedLabel">1.0×</span>
+            </div>
+            <div class="slider-row">
+                <span>Rebond</span>
+                <input type="range" id="restSlider" min="0" max="1" step="0.05" value="0.7">
+                <span class="val" id="restLabel">0.70</span>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>Informations</h3>
+            <div class="info-row">Formes           <span class="v" id="ui-shapes">0</span></div>
+            <div class="info-row">Collisions actives <span class="v" id="ui-cols">0</span></div>
+            <div class="info-row">Algorithme        <span class="v" id="ui-algo">—</span></div>
+            <div id="col-list"></div>
+        </div>
+
+        <div class="panel">
+            <h3>Historique des collisions</h3>
+            <div id="history-list"></div>
+            <button class="btn-clear-hist" onclick="clearHistory()">✕ Vider l'historique</button>
+        </div>
+
+        <div class="panel">
+            <h3>Algorithmes</h3>
+            <div class="algo-box">
+AABB (broad phase)<br>
+aMax.x ≥ bMin.x<br>
+aMin.x ≤ bMax.x<br>
+aMax.y ≥ bMin.y<br>
+aMin.y ≤ bMax.y
+            </div>
+            <div class="algo-box red">
+SAT (narrow phase)<br>
+Pour chaque axe normal :<br>
+  proj(A) ∩ proj(B) = ∅<br>
+  → axe séparateur<br>
+  → pas de collision
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script src="three.min.js"></script>
+<script>
+'use strict';
+
+let currentTab = '2d';
+let _uid = 1;
+
+// ================================================================
+//  HISTORIQUE DES COLLISIONS
+// ================================================================
+const MAX_HIST = 40;
+let colHistory = [];
+let _prevPairs2d = new Set();
+let _prevPairs3d = new Set();
+
+function algoClass(algo) {
+    if (algo === 'Circle')      return 'circle';
+    if (algo === 'SAT+C')       return 'satc';
+    if (algo && algo.includes('3D') || algo === 'AABB+Sphère') return 'aabb3d';
+    return 'sat';
+}
+
+function algoLabel(algo) {
+    if (algo === 'SAT')          return 'SAT';
+    if (algo === 'Circle')       return 'CIRC';
+    if (algo === 'SAT+C')        return 'SAT+C';
+    if (algo === 'AABB+Sphère')  return '3D';
+    return algo || '?';
+}
+
+function pushHistory(idA, idB, algo) {
+    const now = new Date();
+    const t = now.getHours().toString().padStart(2,'0') + ':'
+            + now.getMinutes().toString().padStart(2,'0') + ':'
+            + now.getSeconds().toString().padStart(2,'0');
+    colHistory.unshift({ idA, idB, algo, t });
+    if (colHistory.length > MAX_HIST) colHistory.length = MAX_HIST;
+    renderHistory();
+}
+
+function renderHistory() {
+    const el = document.getElementById('history-list');
+    if (!el) return;
+    el.innerHTML = colHistory.map((e, i) => `
+        <div class="hist-item${i===0?' new':''}">
+            <span class="hist-algo ${algoClass(e.algo)}">${algoLabel(e.algo)}</span>
+            <span class="hist-shapes">#${e.idA} ↔ #${e.idB}</span>
+            <span class="hist-time">${e.t}</span>
+        </div>`).join('');
+}
+
+function clearHistory() {
+    colHistory = [];
+    _prevPairs2d = new Set();
+    _prevPairs3d = new Set();
+    renderHistory();
+}
+
+// ================================================================
+//  VEC2 — vecteurs 2D immuables
+// ================================================================
+class Vec2 {
+    constructor(x = 0, y = 0) { this.x = x; this.y = y; }
+    add(v)     { return new Vec2(this.x + v.x, this.y + v.y); }
+    sub(v)     { return new Vec2(this.x - v.x, this.y - v.y); }
+    scale(s)   { return new Vec2(this.x * s, this.y * s); }
+    dot(v)     { return this.x * v.x + this.y * v.y; }
+    length()   { return Math.sqrt(this.x * this.x + this.y * this.y); }
+    lengthSq() { return this.x * this.x + this.y * this.y; }
+    normalize(){ const l = this.length(); return l > 1e-10 ? this.scale(1/l) : new Vec2(0,0); }
+    perp()     { return new Vec2(-this.y, this.x); }
+    neg()      { return new Vec2(-this.x, -this.y); }
+    rotate(a)  {
+        const c = Math.cos(a), s = Math.sin(a);
+        return new Vec2(this.x*c - this.y*s, this.x*s + this.y*c);
+    }
+    clone()    { return new Vec2(this.x, this.y); }
+}
+
+// ================================================================
+//  FORMES 2D
+// ================================================================
+function mkRect(x, y, w, h, vx, vy) {
+    return { id:_uid++, type:'rect',
+             pos:new Vec2(x,y), vel:new Vec2(vx,vy),
+             angle:Math.random()*Math.PI*2, angVel:(Math.random()-.5)*.6,
+             w, h, mass:(w*h)/2000, color:rndColor(), colliding:false, colTimer:0 };
+}
+function mkCircle(x, y, r, vx, vy) {
+    return { id:_uid++, type:'circle',
+             pos:new Vec2(x,y), vel:new Vec2(vx,vy),
+             angle:0, angVel:(Math.random()-.5)*1.0,
+             r, mass:Math.PI*r*r/2000, color:rndColor(), colliding:false, colTimer:0 };
+}
+function mkPoly(x, y, localVerts, vx, vy) {
+    return { id:_uid++, type:'poly',
+             pos:new Vec2(x,y), vel:new Vec2(vx,vy),
+             angle:Math.random()*Math.PI*2, angVel:(Math.random()-.5)*.4,
+             localVerts, mass:1.2, color:rndColor(), colliding:false, colTimer:0 };
+}
+function ngon(n, r) {
+    const v = [];
+    for (let i=0;i<n;i++) {
+        const a = (i/n)*Math.PI*2 - Math.PI/2;
+        v.push(new Vec2(Math.cos(a)*r, Math.sin(a)*r));
+    }
+    return v;
+}
+function rndColor() { return `hsl(${Math.random()*360|0},60%,58%)`; }
+function rndVel()   { return (Math.random()-.5)*160; }
+
+function spawnShape2D(type) {
+    const W=c2d.width, H=c2d.height;
+    const x = W/2+(Math.random()-.5)*200;
+    const y = H/2+(Math.random()-.5)*100;
+    const vx=rndVel(), vy=rndVel();
+    if (type==='rect')     return mkRect(x,y,35+Math.random()*40,25+Math.random()*30,vx,vy);
+    if (type==='circle')   return mkCircle(x,y,18+Math.random()*22,vx,vy);
+    if (type==='triangle') return mkPoly(x,y,ngon(3,22+Math.random()*18),vx,vy);
+    if (type==='pentagon') return mkPoly(x,y,ngon(5,22+Math.random()*18),vx,vy);
+}
+
+// ================================================================
+//  GÉOMÉTRIE 2D
+// ================================================================
+function worldVerts(s) {
+    if (s.type==='rect') {
+        const hw=s.w/2, hh=s.h/2;
+        return [new Vec2(-hw,-hh),new Vec2(hw,-hh),new Vec2(hw,hh),new Vec2(-hw,hh)]
+               .map(v=>v.rotate(s.angle).add(s.pos));
+    }
+    if (s.type==='poly') return s.localVerts.map(v=>v.rotate(s.angle).add(s.pos));
+    return [];
+}
+function getAABB2(s) {
+    if (s.type==='circle') return {minX:s.pos.x-s.r,maxX:s.pos.x+s.r,minY:s.pos.y-s.r,maxY:s.pos.y+s.r};
+    const vs=worldVerts(s);
+    let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+    for(const v of vs){if(v.x<minX)minX=v.x;if(v.x>maxX)maxX=v.x;if(v.y<minY)minY=v.y;if(v.y>maxY)maxY=v.y;}
+    return {minX,minY,maxX,maxY};
+}
+function edgeNormals2(s) {
+    const vs=worldVerts(s);
+    return vs.map((v,i)=>vs[(i+1)%vs.length].sub(v).perp().normalize());
+}
+function project2(s, axis) {
+    if (s.type==='circle') { const c=axis.dot(s.pos); return {min:c-s.r,max:c+s.r}; }
+    const vs=worldVerts(s);
+    let min=Infinity,max=-Infinity;
+    for(const v of vs){const p=axis.dot(v);if(p<min)min=p;if(p>max)max=p;}
+    return {min,max};
+}
+
+// ================================================================
+//  DÉTECTION COLLISION 2D
+// ================================================================
+function aabbOverlap2(a,b) {
+    const aa=getAABB2(a),ab=getAABB2(b);
+    return aa.maxX>=ab.minX&&aa.minX<=ab.maxX&&aa.maxY>=ab.minY&&aa.minY<=ab.maxY;
+}
+function satNarrow(a,b) {
+    const axes=[...edgeNormals2(a),...edgeNormals2(b)];
+    if(!axes.length) return null;
+    let minDep=Infinity,minAxis=null;
+    for(const ax of axes){
+        const pa=project2(a,ax),pb=project2(b,ax);
+        const ov=Math.min(pa.max,pb.max)-Math.max(pa.min,pb.min);
+        if(ov<=0) return null;
+        if(ov<minDep){minDep=ov;minAxis=ax.clone();}
+    }
+    const d=b.pos.sub(a.pos);
+    if(d.dot(minAxis)<0) minAxis=minAxis.neg();
+    return {normal:minAxis,depth:minDep,algo:'SAT'};
+}
+function circleCircle2(a,b) {
+    const d=b.pos.sub(a.pos),dist=d.length(),minD=a.r+b.r;
+    if(dist>=minD) return null;
+    const n=dist<1e-9?new Vec2(1,0):d.scale(1/dist);
+    return {normal:n,depth:minD-dist,algo:'Circle'};
+}
+function circlePoly2(circle,poly) {
+    const vs=worldVerts(poly);
+    let minSq=Infinity,closest=vs[0];
+    for(const v of vs){const sq=v.sub(circle.pos).lengthSq();if(sq<minSq){minSq=sq;closest=v;}}
+    const extraAxis=circle.pos.sub(closest).normalize();
+    const axes=[...edgeNormals2(poly),extraAxis];
+    let minDep=Infinity,minAxis=null;
+    for(const ax of axes){
+        const pa=project2(circle,ax),pb=project2(poly,ax);
+        const ov=Math.min(pa.max,pb.max)-Math.max(pa.min,pb.min);
+        if(ov<=0) return null;
+        if(ov<minDep){minDep=ov;minAxis=ax.clone();}
+    }
+    const d=poly.pos.sub(circle.pos);
+    if(d.dot(minAxis)<0) minAxis=minAxis.neg();
+    return {normal:minAxis,depth:minDep,algo:'SAT+C'};
+}
+function testPair2(a,b) {
+    if(!aabbOverlap2(a,b)) return null;
+    if(a.type==='circle'&&b.type==='circle') return circleCircle2(a,b);
+    if(a.type==='circle') return circlePoly2(a,b);
+    if(b.type==='circle'){const r=circlePoly2(b,a);if(r)r.normal=r.normal.neg();return r;}
+    return satNarrow(a,b);
+}
+
+// ================================================================
+//  RÉPONSE COLLISION 2D
+// ================================================================
+function resolve2(a,b,normal,depth) {
+    const e=parseFloat(document.getElementById('restSlider').value);
+    const half=normal.scale(depth/2+0.1);
+    a.pos=a.pos.sub(half); b.pos=b.pos.add(half);
+    const rv=b.vel.sub(a.vel), vn=rv.dot(normal);
+    if(vn>0) return;
+    const j=-(1+e)*vn/(1/a.mass+1/b.mass);
+    const imp=normal.scale(j);
+    a.vel=a.vel.sub(imp.scale(1/a.mass));
+    b.vel=b.vel.add(imp.scale(1/b.mass));
+    a.angVel*=0.97; b.angVel*=0.97;
+}
+
+// ================================================================
+//  ÉTAT SIMULATION 2D
+// ================================================================
+let shapes2d = [];
+let collisions2d = [];
+let normals2draw = [];
+
+function addShape2D(type) { const s=spawnShape2D(type); if(s) shapes2d.push(s); }
+function clearAll2D()      { shapes2d=[]; }
+
+function update2D(dt) {
+    const speed=parseFloat(document.getElementById('speedSlider').value);
+    dt=Math.min(dt*speed,0.05);
+    const gravity=document.getElementById('optGravity').checked;
+    const ghost=document.getElementById('optGhost').checked;
+    const e=parseFloat(document.getElementById('restSlider').value);
+    const W=c2d.width, H=c2d.height;
+
+    for(const s of shapes2d){if(s.colTimer>0)s.colTimer--;s.colliding=s.colTimer>0;}
+    collisions2d=[]; normals2draw=[];
+
+    for(const s of shapes2d){
+        if(gravity) s.vel=new Vec2(s.vel.x,s.vel.y+280*dt);
+        s.pos=s.pos.add(s.vel.scale(dt));
+        s.angle+=s.angVel*dt;
+        const bb=getAABB2(s);
+        if(bb.minX<0) {s.pos=new Vec2(s.pos.x-bb.minX,s.pos.y);s.vel=new Vec2(Math.abs(s.vel.x)*e,s.vel.y);}
+        if(bb.maxX>W) {s.pos=new Vec2(s.pos.x-(bb.maxX-W),s.pos.y);s.vel=new Vec2(-Math.abs(s.vel.x)*e,s.vel.y);}
+        if(bb.minY<0) {s.pos=new Vec2(s.pos.x,s.pos.y-bb.minY);s.vel=new Vec2(s.vel.x,Math.abs(s.vel.y)*e);}
+        if(bb.maxY>H) {s.pos=new Vec2(s.pos.x,s.pos.y-(bb.maxY-H));s.vel=new Vec2(s.vel.x,-Math.abs(s.vel.y)*e);s.angVel*=0.94;}
+    }
+
+    const curPairs2d = new Set();
+    if(!ghost){
+        for(let i=0;i<shapes2d.length;i++){
+            for(let j=i+1;j<shapes2d.length;j++){
+                const res=testPair2(shapes2d[i],shapes2d[j]);
+                if(res){
+                    shapes2d[i].colTimer=8; shapes2d[j].colTimer=8;
+                    shapes2d[i].colliding=true; shapes2d[j].colliding=true;
+                    collisions2d.push({a:shapes2d[i],b:shapes2d[j],...res});
+                    normals2draw.push({mid:shapes2d[i].pos.add(shapes2d[j].pos).scale(0.5),normal:res.normal});
+                    resolve2(shapes2d[i],shapes2d[j],res.normal,res.depth);
+                    const key=shapes2d[i].id+'-'+shapes2d[j].id;
+                    curPairs2d.add(key);
+                    if(!_prevPairs2d.has(key)) pushHistory(shapes2d[i].id,shapes2d[j].id,res.algo);
+                }
+            }
+        }
+    }
+    _prevPairs2d=curPairs2d;
+}
+
+// ================================================================
+//  RENDU 2D
+// ================================================================
+const c2d = document.getElementById('c2d');
+const ctx = c2d.getContext('2d');
+
+function drawGrid2D() {
+    ctx.save();
+    ctx.strokeStyle='#12123a'; ctx.lineWidth=1;
+    const step=40;
+    for(let x=0;x<=c2d.width;x+=step){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,c2d.height);ctx.stroke();}
+    for(let y=0;y<=c2d.height;y+=step){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(c2d.width,y);ctx.stroke();}
+    ctx.strokeStyle='#1e1e5a'; ctx.lineWidth=2;
+    const cx=c2d.width/2,cy=c2d.height/2;
+    ctx.beginPath();ctx.moveTo(cx,0);ctx.lineTo(cx,c2d.height);ctx.stroke();
+    ctx.beginPath();ctx.moveTo(0,cy);ctx.lineTo(c2d.width,cy);ctx.stroke();
+    ctx.restore();
+}
+
+function drawShape2D(s) {
+    ctx.save();
+    ctx.translate(s.pos.x,s.pos.y);
+    ctx.rotate(s.angle);
+    const col=s.colliding?'#ff4444':s.color;
+    ctx.globalAlpha=s.colliding?.9:.78;
+    ctx.fillStyle=col;
+    ctx.strokeStyle=s.colliding?'#ff9090':col.replace('58%','80%');
+    ctx.lineWidth=2;
+    if(s.type==='rect'){
+        ctx.beginPath();ctx.rect(-s.w/2,-s.h/2,s.w,s.h);ctx.fill();ctx.stroke();
+    } else if(s.type==='circle'){
+        ctx.beginPath();ctx.arc(0,0,s.r,0,Math.PI*2);ctx.fill();ctx.stroke();
+        ctx.strokeStyle='rgba(255,255,255,0.3)';ctx.lineWidth=1.5;
+        ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(s.r*.85,0);ctx.stroke();
+    } else if(s.type==='poly'){
+        ctx.beginPath();
+        s.localVerts.forEach((v,i)=>i===0?ctx.moveTo(v.x,v.y):ctx.lineTo(v.x,v.y));
+        ctx.closePath();ctx.fill();ctx.stroke();
+    }
+    ctx.restore();
+
+    if(document.getElementById('optCoords').checked){
+        ctx.save();
+        ctx.fillStyle='#fff'; ctx.font='bold 10px monospace';
+        ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.globalAlpha=.72;
+        ctx.fillText('#'+s.id, s.pos.x, s.pos.y-6);
+        ctx.font='9px monospace'; ctx.globalAlpha=.5;
+        ctx.fillText(`(${s.pos.x.toFixed(0)}, ${s.pos.y.toFixed(0)})`, s.pos.x, s.pos.y+7);
+        ctx.restore();
+    }
+}
+
+function drawAABB2D(s) {
+    const bb=getAABB2(s);
+    ctx.save(); ctx.strokeStyle='#33ff77'; ctx.lineWidth=1;
+    ctx.setLineDash([4,4]); ctx.globalAlpha=.6;
+    ctx.strokeRect(bb.minX,bb.minY,bb.maxX-bb.minX,bb.maxY-bb.minY);
+    ctx.restore();
+}
+
+function drawSATAxes2D(s) {
+    if(s.type==='circle') return;
+    const vs=worldVerts(s);
+    ctx.save(); ctx.strokeStyle='rgba(255,210,0,0.45)'; ctx.lineWidth=1; ctx.setLineDash([3,6]);
+    for(let i=0;i<vs.length;i++){
+        const a=vs[i],b=vs[(i+1)%vs.length];
+        const mid=a.add(b).scale(0.5),n=b.sub(a).perp().normalize().scale(22);
+        ctx.beginPath();ctx.moveTo(mid.x,mid.y);ctx.lineTo(mid.x+n.x,mid.y+n.y);ctx.stroke();
+    }
+    ctx.restore();
+}
+
+function drawVelocity2D(s) {
+    const end=s.pos.add(s.vel.scale(.28));
+    arrow2D(s.pos,end,'#44aaff',1.8);
+}
+function drawNormals2D() {
+    for(const {mid,normal} of normals2draw) arrow2D(mid,mid.add(normal.scale(28)),'#ff6060',2);
+}
+function arrow2D(from,to,color,lw=2) {
+    const d=to.sub(from); if(d.lengthSq()<1) return;
+    const dir=d.normalize(),perp=dir.perp();
+    ctx.save(); ctx.strokeStyle=color; ctx.fillStyle=color; ctx.lineWidth=lw; ctx.setLineDash([]);
+    ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(to.x,to.y);ctx.stroke();
+    const base=to.sub(dir.scale(8));
+    ctx.beginPath();ctx.moveTo(to.x,to.y);
+    ctx.lineTo(base.x+perp.x*4,base.y+perp.y*4);
+    ctx.lineTo(base.x-perp.x*4,base.y-perp.y*4);
+    ctx.closePath();ctx.fill();ctx.restore();
+}
+
+function render2D() {
+    ctx.clearRect(0,0,c2d.width,c2d.height);
+    if(document.getElementById('optGrid').checked) drawGrid2D();
+    for(const s of shapes2d){
+        if(document.getElementById('optAABB').checked) drawAABB2D(s);
+        if(document.getElementById('optAxes').checked) drawSATAxes2D(s);
+        drawShape2D(s);
+        if(document.getElementById('optVel').checked) drawVelocity2D(s);
+    }
+    if(document.getElementById('optNormals').checked) drawNormals2D();
+    updateInfoPanel(shapes2d.length, collisions2d);
+}
+
+// ================================================================
+//  BOUCLE PRINCIPALE 2D
+// ================================================================
+let _lastT=null;
+function loop(ts){
+    if(!_lastT) _lastT=ts;
+    const dt=(ts-_lastT)/1000; _lastT=ts;
+    if(currentTab==='2d'){
+        if(!document.getElementById('optPause').checked) update2D(dt);
+        render2D();
+    }
+    requestAnimationFrame(loop);
+}
+
+// ================================================================
+//  DRAG 2D
+// ================================================================
+let _drag2d=null, _dragOff2d=new Vec2();
+c2d.addEventListener('mousedown',e=>{
+    const {x,y}=canvasPos2D(e);
+    for(let i=shapes2d.length-1;i>=0;i--){
+        const s=shapes2d[i],bb=getAABB2(s);
+        if(x>=bb.minX&&x<=bb.maxX&&y>=bb.minY&&y<=bb.maxY){
+            _drag2d=s;_dragOff2d=s.pos.sub(new Vec2(x,y));s.vel=new Vec2(0,0);break;
+        }
+    }
+});
+c2d.addEventListener('mousemove',e=>{
+    if(!_drag2d) return;
+    const {x,y}=canvasPos2D(e);
+    _drag2d.pos=new Vec2(x,y).add(_dragOff2d);_drag2d.vel=new Vec2(0,0);
+});
+c2d.addEventListener('mouseup',()=>{_drag2d=null;});
+c2d.addEventListener('mouseleave',()=>{_drag2d=null;});
+function canvasPos2D(e){const r=c2d.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top};}
+
+// ================================================================
+//  SLIDERS UI
+// ================================================================
+document.getElementById('speedSlider').addEventListener('input',function(){
+    document.getElementById('speedLabel').textContent=parseFloat(this.value).toFixed(1)+'×';
+});
+document.getElementById('restSlider').addEventListener('input',function(){
+    document.getElementById('restLabel').textContent=parseFloat(this.value).toFixed(2);
+});
+
+// ================================================================
+//  INFO PANEL PARTAGÉ
+// ================================================================
+function updateInfoPanel(shapeCount, colList, algoName) {
+    document.getElementById('ui-shapes').textContent=shapeCount;
+    document.getElementById('ui-cols').textContent=colList.length;
+    document.getElementById('ui-algo').textContent=colList.length?(algoName||colList[0].algo):'—';
+    document.getElementById('col-list').innerHTML=colList.slice(0,5)
+        .map(c=>`<div class="col-item">#${c.a.id||c.idA} ↔ #${c.b.id||c.idB} [${c.algo}]</div>`)
+        .join('');
+}
+
+// ================================================================
+//  TAB SWITCH
+// ================================================================
+function switchTab(tab) {
+    currentTab=tab;
+    document.getElementById('tab-2d').style.display=tab==='2d'?'flex':'none';
+    document.getElementById('tab-3d').style.display=tab==='3d'?'flex':'none';
+    document.querySelectorAll('.tab-btn').forEach((b,i)=>
+        b.classList.toggle('active',(i===0)===(tab==='2d'))
+    );
+    if(tab==='3d'){
+        if(!_scene3d) init3D();
+        // Recalibrage taille après reflow
+        requestAnimationFrame(()=>{
+            const c=document.getElementById('tab-3d');
+            const W=c.clientWidth||document.getElementById('canvas-area').clientWidth;
+            const H=c.clientHeight||document.getElementById('canvas-area').clientHeight;
+            if(_renderer3d&&W>0&&H>0){
+                _renderer3d.setSize(W,H);
+                _renderer3d.domElement.style.width=W+'px';
+                _renderer3d.domElement.style.height=H+'px';
+                _camera3d.aspect=W/H;
+                _camera3d.updateProjectionMatrix();
+                if(_c3dOverlay){_c3dOverlay.width=W;_c3dOverlay.height=H;}
+            }
+        });
+    }
+    if(tab==='2d') resize2D();
+}
+
+// ================================================================
+//  DISPATCH ADD / CLEAR
+// ================================================================
+function addShapeActive(type) {
+    if(currentTab==='2d') addShape2D(type);
+    else addShape3D(type);
+}
+function clearActive() {
+    if(currentTab==='2d') clearAll2D();
+    else clearAll3D();
+}
+
+// ================================================================
+//  RESIZE 2D
+// ================================================================
+function resize2D() {
+    const area=document.getElementById('canvas-area');
+    c2d.width=area.clientWidth;
+    c2d.height=area.clientHeight;
+}
+window.addEventListener('resize',()=>{
+    resize2D();
+    if(_renderer3d){
+        const c=document.getElementById('tab-3d');
+        _renderer3d.setSize(c.clientWidth,c.clientHeight);
+        _camera3d.aspect=c.clientWidth/c.clientHeight;
+        _camera3d.updateProjectionMatrix();
+        if(_c3dOverlay){_c3dOverlay.width=c.clientWidth;_c3dOverlay.height=c.clientHeight;}
+    }
+});
+
+// ================================================================
+//  3D — VARIABLES
+// ================================================================
+let _scene3d=null, _camera3d=null, _renderer3d=null;
+let _objs3d=[];
+let _collisions3d=[];
+let _normArrows3d=[];
+let _gridHelper3d=null;
+let _c3dOverlay=null, _ctx3dOv=null;
+
+// Drag objet
+let _drag3d=null;
+const _drag3dPlane=new THREE.Plane();
+const _drag3dOffset=new THREE.Vector3();
+const _raycaster=new THREE.Raycaster();
+const _mouse3d=new THREE.Vector2();
+
+// Orbite caméra manuelle
+let _camTheta = 0.4;      // angle horizontal
+let _camPhi   = 0.35;     // angle vertical
+let _camDist  = 20;       // distance au centre
+let _isOrbiting = false;
+let _orbitLastX = 0, _orbitLastY = 0;
+
+// ================================================================
+//  3D — INIT
+// ================================================================
+function init3D() {
+    const container=document.getElementById('tab-3d');
+    const area=document.getElementById('canvas-area');
+    const W=area.clientWidth||window.innerWidth-252;
+    const H=area.clientHeight||window.innerHeight-90;
+
+    _scene3d=new THREE.Scene();
+    _scene3d.background=new THREE.Color(0x06060f);
+    _scene3d.fog=new THREE.FogExp2(0x06060f,0.016);
+
+    _camera3d=new THREE.PerspectiveCamera(55,W/H,0.1,100);
+    _camera3d.position.set(0,0,18);
+
+    _renderer3d=new THREE.WebGLRenderer({antialias:true});
+    _renderer3d.setSize(W,H);
+    _renderer3d.setPixelRatio(window.devicePixelRatio);
+    _renderer3d.domElement.style.cssText='display:block;position:absolute;top:0;left:0;width:'+W+'px;height:'+H+'px;';
+    container.appendChild(_renderer3d.domElement);
+
+    // Overlay canvas pour coordonnées
+    _c3dOverlay=document.createElement('canvas');
+    _c3dOverlay.width=W; _c3dOverlay.height=H;
+    _c3dOverlay.style.cssText='position:absolute;top:0;left:0;pointer-events:none;z-index:10;';
+    container.appendChild(_c3dOverlay);
+    _ctx3dOv=_c3dOverlay.getContext('2d');
+
+    // Lumières
+    _scene3d.add(new THREE.AmbientLight(0x303060,0.7));
+    const p1=new THREE.PointLight(0x6666ff,2,50); p1.position.set(5,5,5); _scene3d.add(p1);
+    const p2=new THREE.PointLight(0xff4444,1.2,40); p2.position.set(-5,-4,5); _scene3d.add(p2);
+    const p3=new THREE.PointLight(0x44ff88,0.8,40); p3.position.set(0,6,-4); _scene3d.add(p3);
+
+    // Cage wireframe
+    const cageEdge=new THREE.EdgesGeometry(new THREE.BoxGeometry(20,13,20));
+    _scene3d.add(new THREE.LineSegments(cageEdge,new THREE.LineBasicMaterial({color:0x1a1a6a})));
+
+    // Grille
+    _gridHelper3d=new THREE.GridHelper(20,20,0x111144,0x111144);
+    _gridHelper3d.position.y=-6.5;
+    _scene3d.add(_gridHelper3d);
+
+    // Contrôles souris
+    _renderer3d.domElement.style.cursor='grab';
+    _renderer3d.domElement.addEventListener('mousedown',on3DMouseDown);
+    _renderer3d.domElement.addEventListener('mousemove',on3DMouseMove);
+    _renderer3d.domElement.addEventListener('mouseup',on3DMouseUp);
+    _renderer3d.domElement.addEventListener('mouseleave',on3DMouseUp);
+    _renderer3d.domElement.addEventListener('wheel',on3DWheel,{passive:false});
+
+    // Formes initiales
+    ['rect','circle','triangle','pentagon','rect','circle','triangle'].forEach(t=>addShape3D(t));
+
+    animate3D();
+}
+
+// ================================================================
+//  3D — AJOUT / SUPPRESSION DE FORMES
+// ================================================================
+function addShape3D(type) {
+    if(!_scene3d) return;
+    const BOX={x:8,y:5,z:8};
+    const pos=new THREE.Vector3(
+        (Math.random()-.5)*BOX.x*1.6,
+        (Math.random()-.5)*BOX.y*1.2,
+        (Math.random()-.5)*BOX.z*1.6
+    );
+    let geo, r=1.1;
+    if(type==='rect')    {geo=new THREE.BoxGeometry(1.6,1.6,1.6);r=1.4;}
+    else if(type==='circle') {geo=new THREE.SphereGeometry(0.9,20,20);r=0.9;}
+    else if(type==='triangle'){geo=new THREE.TetrahedronGeometry(1.1);r=1.1;}
+    else if(type==='pentagon'){geo=new THREE.OctahedronGeometry(1.0);r=1.1;}
+
+    const hue=Math.random()*360;
+    const mat=new THREE.MeshPhongMaterial({
+        color:new THREE.Color(`hsl(${hue},65%,52%)`),
+        transparent:true,opacity:0.88,shininess:120,
+        specular:new THREE.Color(0x8888ff),
+    });
+    const mesh=new THREE.Mesh(geo,mat);
+    // Wireframe overlay
+    const wire=new THREE.LineSegments(
+        new THREE.EdgesGeometry(geo),
+        new THREE.LineBasicMaterial({color:new THREE.Color(`hsl(${hue},80%,75%)`),transparent:true,opacity:0.3})
+    );
+    mesh.add(wire);
+    mesh.position.copy(pos);
+    _scene3d.add(mesh);
+
+    const obj={
+        id:_uid++, type, mesh, r,
+        vel:new THREE.Vector3((Math.random()-.5)*3,(Math.random()-.5)*3,(Math.random()-.5)*3),
+        angVel:new THREE.Vector3(Math.random()*.8,Math.random()*.8,Math.random()*.3),
+        mass:1.0, colTimer:0, origColor:mat.color.clone(),
+    };
+
+    // Helpers — créés maintenant, visibilité gérée chaque frame
+    obj.boxHelper=new THREE.BoxHelper(mesh,0x33ff77);
+    _scene3d.add(obj.boxHelper);
+
+    obj.velArrow=new THREE.ArrowHelper(new THREE.Vector3(1,0,0),pos.clone(),1,0x44aaff,0.3,0.2);
+    _scene3d.add(obj.velArrow);
+
+    _objs3d.push(obj);
+}
+
+function clearAll3D() {
+    for(const obj of _objs3d){
+        _scene3d.remove(obj.mesh);
+        _scene3d.remove(obj.boxHelper);
+        _scene3d.remove(obj.velArrow);
+        obj.mesh.geometry.dispose();
+        obj.mesh.material.dispose();
+    }
+    _objs3d=[];
+    for(const a of _normArrows3d){a.visible=false;}
+}
+
+// ================================================================
+//  3D — POOL D'ARROWS NORMALES
+// ================================================================
+function getNormArrow3D(){
+    for(const a of _normArrows3d) if(!a.visible) return a;
+    const a=new THREE.ArrowHelper(new THREE.Vector3(0,1,0),new THREE.Vector3(0,0,0),1.5,0xff5050,0.35,0.22);
+    _scene3d.add(a); _normArrows3d.push(a); return a;
+}
+
+// ================================================================
+//  3D — SOURIS : DRAG OBJET + ORBITE + ZOOM
+// ================================================================
+function getMouseNDC(e){
+    const r=_renderer3d.domElement.getBoundingClientRect();
+    return {
+        x:((e.clientX-r.left)/r.width)*2-1,
+        y:-((e.clientY-r.top)/r.height)*2+1,
+    };
+}
+
+function on3DMouseDown(e){
+    const {x,y}=getMouseNDC(e);
+    _mouse3d.set(x,y);
+    _raycaster.setFromCamera(_mouse3d,_camera3d);
+    const hits=_raycaster.intersectObjects(_objs3d.map(o=>o.mesh),true);
+
+    if(hits.length){
+        // Clic sur un objet → drag
+        let hm=hits[0].object;
+        while(hm.parent&&hm.parent!==_scene3d) hm=hm.parent;
+        _drag3d=_objs3d.find(o=>o.mesh===hm)||null;
+        if(_drag3d){
+            _drag3d.vel.set(0,0,0);
+            const camDir=new THREE.Vector3();
+            _camera3d.getWorldDirection(camDir);
+            _drag3dPlane.setFromNormalAndCoplanarPoint(camDir,hits[0].point);
+            _drag3dOffset.subVectors(_drag3d.mesh.position,hits[0].point);
+            _renderer3d.domElement.style.cursor='grabbing';
+        }
+    } else {
+        // Clic dans le vide → orbite
+        _isOrbiting=true;
+        _orbitLastX=e.clientX;
+        _orbitLastY=e.clientY;
+        _renderer3d.domElement.style.cursor='grabbing';
+    }
+}
+
+function on3DMouseMove(e){
+    if(_drag3d){
+        const {x,y}=getMouseNDC(e);
+        _mouse3d.set(x,y);
+        _raycaster.setFromCamera(_mouse3d,_camera3d);
+        const target=new THREE.Vector3();
+        if(_raycaster.ray.intersectPlane(_drag3dPlane,target)){
+            _drag3d.mesh.position.copy(target.add(_drag3dOffset));
+            _drag3d.vel.set(0,0,0);
+        }
+    } else if(_isOrbiting){
+        const dx=e.clientX-_orbitLastX;
+        const dy=e.clientY-_orbitLastY;
+        _orbitLastX=e.clientX;
+        _orbitLastY=e.clientY;
+        _camTheta-=dx*0.006;
+        _camPhi=Math.max(-Math.PI/2+0.05, Math.min(Math.PI/2-0.05, _camPhi+dy*0.006));
+    }
+}
+
+function on3DMouseUp(){
+    _drag3d=null;
+    _isOrbiting=false;
+    if(_renderer3d) _renderer3d.domElement.style.cursor='grab';
+}
+
+function on3DWheel(e){
+    e.preventDefault();
+    _camDist=Math.max(4, Math.min(50, _camDist+e.deltaY*0.03));
+}
+
+// ================================================================
+//  3D — OVERLAY COORDONNÉES
+// ================================================================
+function drawCoords3D(){
+    _ctx3dOv.clearRect(0,0,_c3dOverlay.width,_c3dOverlay.height);
+    if(!document.getElementById('optCoords').checked) return;
+    for(const obj of _objs3d){
+        const p=obj.mesh.position.clone().project(_camera3d);
+        if(p.z>1) continue; // derrière la caméra
+        const sx=(p.x+1)/2*_c3dOverlay.width;
+        const sy=(-p.y+1)/2*_c3dOverlay.height;
+        _ctx3dOv.save();
+        _ctx3dOv.font='bold 11px monospace'; _ctx3dOv.textAlign='center';
+        _ctx3dOv.textBaseline='middle';
+        // Ombre
+        _ctx3dOv.fillStyle='rgba(0,0,0,0.6)';
+        _ctx3dOv.fillText('#'+obj.id, sx+1, sy-5);
+        _ctx3dOv.fillText(`(${obj.mesh.position.x.toFixed(0)},${obj.mesh.position.y.toFixed(0)},${obj.mesh.position.z.toFixed(0)})`, sx+1, sy+9);
+        // Texte
+        _ctx3dOv.fillStyle='#fff'; _ctx3dOv.globalAlpha=0.85;
+        _ctx3dOv.fillText('#'+obj.id, sx, sy-6);
+        _ctx3dOv.font='9px monospace'; _ctx3dOv.globalAlpha=0.6;
+        _ctx3dOv.fillText(`(${obj.mesh.position.x.toFixed(0)},${obj.mesh.position.y.toFixed(0)},${obj.mesh.position.z.toFixed(0)})`, sx, sy+8);
+        _ctx3dOv.restore();
+    }
+}
+
+// ================================================================
+//  3D — BOUCLE D'ANIMATION
+// ================================================================
+let _prevT3d=null;
+function animate3D(){
+    requestAnimationFrame(animate3D);
+    const now=performance.now();
+    if(!_prevT3d) _prevT3d=now;
+    const rawDt=(now-_prevT3d)/1000;
+    _prevT3d=now;
+
+    if(document.getElementById('optPause').checked){
+        _renderer3d.render(_scene3d,_camera3d);
+        drawCoords3D();
+        return;
+    }
+
+    const speed=parseFloat(document.getElementById('speedSlider').value);
+    const dt=Math.min(rawDt*speed,0.05);
+    const gravity=document.getElementById('optGravity').checked;
+    const ghost=document.getElementById('optGhost').checked;
+    const e=parseFloat(document.getElementById('restSlider').value);
+    const BOX={x:9,y:6,z:9};
+
+    _gridHelper3d.visible=document.getElementById('optGrid').checked;
+    for(const a of _normArrows3d) a.visible=false;
+    _collisions3d=[];
+
+    // Reset couleurs
+    for(const obj of _objs3d){
+        if(obj.colTimer>0) obj.colTimer--;
+        const isCol=obj.colTimer>0;
+        obj.mesh.material.emissive.set(isCol?.4:0, isCol?.05:0, isCol?.05:0);
+    }
+
+    // Déplacement
+    for(const obj of _objs3d){
+        const v=obj.vel,r=obj.r;
+        if(gravity) v.y-=9.8*dt;
+        obj.mesh.position.x+=v.x*dt;
+        obj.mesh.position.y+=v.y*dt;
+        obj.mesh.position.z+=v.z*dt;
+        obj.mesh.rotation.x+=obj.angVel.x*dt;
+        obj.mesh.rotation.y+=obj.angVel.y*dt;
+
+        // Rebond sur les murs
+        if(obj.mesh.position.x+r>BOX.x){obj.mesh.position.x=BOX.x-r;v.x=-Math.abs(v.x)*e;}
+        if(obj.mesh.position.x-r<-BOX.x){obj.mesh.position.x=-BOX.x+r;v.x=Math.abs(v.x)*e;}
+        if(obj.mesh.position.y+r>BOX.y){obj.mesh.position.y=BOX.y-r;v.y=-Math.abs(v.y)*e;}
+        if(obj.mesh.position.y-r<-BOX.y){obj.mesh.position.y=-BOX.y+r;v.y=Math.abs(v.y)*e;}
+        if(obj.mesh.position.z+r>BOX.z){obj.mesh.position.z=BOX.z-r;v.z=-Math.abs(v.z)*e;}
+        if(obj.mesh.position.z-r<-BOX.z){obj.mesh.position.z=-BOX.z+r;v.z=Math.abs(v.z)*e;}
+
+        // AABB helper
+        obj.boxHelper.visible=document.getElementById('optAABB').checked;
+        if(obj.boxHelper.visible) obj.boxHelper.update();
+
+        // Vecteur vitesse
+        const velLen=v.length();
+        obj.velArrow.visible=document.getElementById('optVel').checked&&velLen>0.05;
+        if(obj.velArrow.visible){
+            obj.velArrow.position.copy(obj.mesh.position);
+            obj.velArrow.setDirection(v.clone().normalize());
+            obj.velArrow.setLength(Math.min(velLen*.5,5),.35,.22);
+        }
+    }
+
+    // Détection et réponse collision 3D
+    const curPairs3d = new Set();
+    if(!ghost){
+        for(let i=0;i<_objs3d.length;i++){
+            for(let j=i+1;j<_objs3d.length;j++){
+                const a=_objs3d[i],b=_objs3d[j];
+                const minD=a.r+b.r;
+                const dist=a.mesh.position.distanceTo(b.mesh.position);
+                if(dist<minD){
+                    a.colTimer=8; b.colTimer=8;
+                    _collisions3d.push({a,b,idA:a.id,idB:b.id,algo:'AABB+Sphère'});
+                    const key3=a.id+'-'+b.id;
+                    curPairs3d.add(key3);
+                    if(!_prevPairs3d.has(key3)) pushHistory(a.id,b.id,'AABB+Sphère');
+
+                    const norm=new THREE.Vector3().subVectors(b.mesh.position,a.mesh.position).normalize();
+                    const rv=new THREE.Vector3().subVectors(b.vel,a.vel);
+                    const vn=rv.dot(norm);
+                    if(vn<0){
+                        const jImp=-(1+e)*vn/(1/a.mass+1/b.mass);
+                        const imp=norm.clone().multiplyScalar(jImp);
+                        a.vel.addScaledVector(imp,-1/a.mass);
+                        b.vel.addScaledVector(imp,1/b.mass);
+                    }
+                    const push=norm.clone().multiplyScalar((minD-dist)/2+0.05);
+                    a.mesh.position.addScaledVector(push,-1);
+                    b.mesh.position.addScaledVector(push,1);
+
+                    // Normale de collision
+                    if(document.getElementById('optNormals').checked){
+                        const arr=getNormArrow3D();
+                        const mid=new THREE.Vector3().addVectors(a.mesh.position,b.mesh.position).multiplyScalar(.5);
+                        arr.position.copy(mid);
+                        arr.setDirection(norm);
+                        arr.setLength(2,.4,.25);
+                        arr.visible=true;
+                    }
+                }
+            }
+        }
+    }
+
+    // Caméra — coordonnées sphériques manuelles
+    _camera3d.position.set(
+        _camDist*Math.cos(_camPhi)*Math.sin(_camTheta),
+        _camDist*Math.sin(_camPhi),
+        _camDist*Math.cos(_camPhi)*Math.cos(_camTheta)
+    );
+    _camera3d.lookAt(0,0,0);
+
+    _prevPairs3d=curPairs3d;
+    _renderer3d.render(_scene3d,_camera3d);
+    drawCoords3D();
+    updateInfoPanel(_objs3d.length,_collisions3d,'AABB+Sphère');
+}
+
+// ================================================================
+//  BOOTSTRAP
+// ================================================================
+resize2D();
+['rect','circle','triangle','rect','pentagon','circle','triangle'].forEach(t=>addShape2D(t));
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
